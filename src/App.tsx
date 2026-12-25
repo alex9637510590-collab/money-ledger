@@ -5,6 +5,9 @@ import type {
   Operation,
   OperationInput,
   OperationType,
+  Pocket,
+  PocketId,
+  PocketInput,
   TypeFilter,
 } from './types';
 import {
@@ -15,23 +18,30 @@ import {
   todayISO,
 } from './lib/dates';
 import {
+  addPocket,
   buildExport,
   computePocketBalances,
   createFreshLedger,
   createOperation,
+  deletePocket,
   getActiveOperations,
+  getActivePockets,
   getMonthSummary,
+  getPocketUsage,
   getTotalBalance,
   pocketName,
   sortOperationsForDisplay,
   updateOperationFromInput,
+  updatePocket,
+  type PocketUsage,
 } from './lib/ledger';
 import { formatAmount, formatRub, formatSignedRub } from './lib/money';
 import { downloadJsonFile, loadLedger, saveLedger, STORAGE_KEY } from './lib/storage';
-import { normalizeSearch, operationsWord } from './lib/text';
+import { normalizeSearch, operationsWord, pocketsWord } from './lib/text';
 import { useCloudSync, type CloudStatus } from './hooks/useCloudSync';
 import { Icon } from './components/Icon';
 import { OperationSheet, type OperationSheetState } from './components/OperationSheet';
+import { PocketSheet, type PocketSheetState } from './components/PocketSheet';
 import { SettingsSheet } from './components/SettingsSheet';
 
 const EMPTY_FILTERS: Filters = {
@@ -74,15 +84,16 @@ function settingsDotTone(status: CloudStatus): 'ok' | 'busy' | 'warn' | 'error' 
 
 interface OperationRowProps {
   operation: Operation;
+  pockets: readonly Pocket[];
   onClick: () => void;
 }
 
-function OperationRow({ operation, onClick }: OperationRowProps) {
+function OperationRow({ operation, pockets, onClick }: OperationRowProps) {
   const isTransfer = operation.type === 'transfer';
   const title = isTransfer ? 'Перевод' : operation.category;
   const subtitle = isTransfer
-    ? `${pocketName(operation.pocketId)} → ${pocketName(operation.toPocketId ?? '')}`
-    : [pocketName(operation.pocketId), operation.note].filter(Boolean).join(' · ');
+    ? `${pocketName(pockets, operation.pocketId)} → ${pocketName(pockets, operation.toPocketId)}`
+    : [pocketName(pockets, operation.pocketId), operation.note].filter(Boolean).join(' · ');
   const sign = operation.type === 'income' ? 'plus' : operation.type === 'expense' ? 'minus' : 'none';
   const tone = isTransfer ? 'transfer' : operation.type;
 
@@ -172,7 +183,11 @@ export default function App() {
   const cloud = useCloudSync({ ledger, setLedger, notify });
 
   const balances = useMemo(() => computePocketBalances(ledger), [ledger]);
-  const totalBalance = useMemo(() => getTotalBalance(balances), [balances]);
+  const totalBalance = useMemo(
+    () => getTotalBalance(balances, ledger.pockets),
+    [balances, ledger.pockets],
+  );
+  const activePockets = useMemo(() => getActivePockets(ledger), [ledger]);
 
   const now = new Date();
   const monthPrefix = currentMonthPrefix(now);
@@ -198,7 +213,11 @@ export default function App() {
   const [filters, setFilters] = useState<Filters>(EMPTY_FILTERS);
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [operationSheet, setOperationSheet] = useState<OperationSheetState | null>(null);
+  const [pocketSheet, setPocketSheet] = useState<PocketSheetState | null>(null);
   const [settingsOpen, setSettingsOpen] = useState(false);
+
+  const pocketGridRef = useRef<HTMLDivElement>(null);
+  const pocketCountRef = useRef(activePockets.length);
 
   // Если выбранная категория исчезла (удалили/изменили операции) — сбрасываем её.
   useEffect(() => {
@@ -206,6 +225,25 @@ export default function App() {
       setFilters((prev) => ({ ...prev, category: 'all' }));
     }
   }, [categories, filters.category]);
+
+  // Если выбранный карман удалён — показываем все карманы.
+  useEffect(() => {
+    if (
+      filters.pocketId !== 'all' &&
+      !activePockets.some((pocket) => pocket.id === filters.pocketId)
+    ) {
+      setFilters((prev) => ({ ...prev, pocketId: 'all' }));
+    }
+  }, [activePockets, filters.pocketId]);
+
+  // После добавления кармана прокручиваем горизонтальную ленту к новому карману.
+  useEffect(() => {
+    if (activePockets.length > pocketCountRef.current) {
+      const grid = pocketGridRef.current;
+      if (grid) grid.scrollTo({ left: grid.scrollWidth, behavior: 'smooth' });
+    }
+    pocketCountRef.current = activePockets.length;
+  }, [activePockets.length]);
 
   const filteredOperations = useMemo(() => {
     const query = normalizeSearch(filters.query);
@@ -236,8 +274,8 @@ export default function App() {
             operation.category,
             operation.note,
             TYPE_LABELS[operation.type],
-            pocketName(operation.pocketId),
-            operation.toPocketId ? pocketName(operation.toPocketId) : '',
+            pocketName(ledger.pockets, operation.pocketId),
+            operation.toPocketId ? pocketName(ledger.pockets, operation.toPocketId) : '',
             operation.date,
             formatRub(operation.amount),
             formatAmount(operation.amount),
@@ -251,7 +289,7 @@ export default function App() {
     });
 
     return sortOperationsForDisplay(matched);
-  }, [activeOperations, filters, monthPrefix]);
+  }, [activeOperations, filters, ledger.pockets, monthPrefix]);
 
   const operationGroups = useMemo(() => {
     const groups: Array<{ date: string; items: Operation[] }> = [];
@@ -330,6 +368,54 @@ export default function App() {
     [notify],
   );
 
+  const handleSavePocket = useCallback(
+    (input: PocketInput, pocketId?: PocketId) => {
+      if (pocketId) {
+        setLedger((prev) => updatePocket(prev, pocketId, input));
+        notify('Карман обновлён');
+      } else {
+        setLedger((prev) => addPocket(prev, input));
+        notify(`Карман «${input.name}» добавлен`);
+      }
+      setPocketSheet(null);
+    },
+    [notify],
+  );
+
+  const handleDeletePocket = useCallback(
+    (pocketId: PocketId, destinationId?: PocketId) => {
+      const preview = deletePocket(ledger, pocketId, destinationId);
+      if (!preview.ok) {
+        notify(preview.error);
+        return;
+      }
+      setLedger((prev) => {
+        const result = deletePocket(prev, pocketId, destinationId);
+        return result.ok ? result.ledger : prev;
+      });
+      setPocketSheet(null);
+      const removedName = pocketName(ledger.pockets, pocketId);
+      const destinationName = preview.destinationId
+        ? pocketName(ledger.pockets, preview.destinationId)
+        : null;
+      notify(
+        destinationName
+          ? `Карман «${removedName}» удалён, перенесено в «${destinationName}»`
+          : `Карман «${removedName}» удалён`,
+      );
+    },
+    [ledger, notify],
+  );
+
+  const editedPocket =
+    pocketSheet?.kind === 'edit'
+      ? (activePockets.find((pocket) => pocket.id === pocketSheet.pocketId) ?? null)
+      : null;
+  const editedPocketUsage = useMemo<PocketUsage | null>(() => {
+    if (!editedPocket) return null;
+    return getPocketUsage(ledger, editedPocket.id, balances);
+  }, [balances, editedPocket, ledger]);
+
   const handleExport = useCallback(() => {
     downloadJsonFile(`money-ledger-${todayISO()}.json`, buildExport(ledger));
     notify('Резервная копия сохранена');
@@ -343,6 +429,7 @@ export default function App() {
       }));
       setFilters(EMPTY_FILTERS);
       setFiltersOpen(false);
+      setPocketSheet(null);
       const skipped = skippedCount > 0 ? `, пропущено: ${skippedCount}` : '';
       notify(`Импортировано: ${importedCount} ${operationsWord(importedCount)}${skipped}`);
     },
@@ -353,6 +440,7 @@ export default function App() {
     setLedger((prev) => createFreshLedger(prev.ownerId));
     setFilters(EMPTY_FILTERS);
     setFiltersOpen(false);
+    setPocketSheet(null);
     notify('Учёт сброшен: 62 500 ₽ на старте');
   }, [notify]);
 
@@ -413,30 +501,64 @@ export default function App() {
         <section className="section pockets-section" aria-labelledby="pockets-title">
           <div className="section-head">
             <h2 id="pockets-title">Карманы</h2>
-            <span className="section-meta">3 кармана</span>
+            <div className="pockets-head-actions">
+              <span className="section-meta">
+                {activePockets.length} {pocketsWord(activePockets.length)}
+              </span>
+              <button
+                type="button"
+                className="pocket-add-button"
+                onClick={() => setPocketSheet({ kind: 'new' })}
+              >
+                <Icon name="plus" size={15} strokeWidth={2.4} />
+                Добавить
+              </button>
+            </div>
           </div>
-          <div className="pocket-grid">
-            {ledger.pockets.map((pocket) => {
+          <div className="pocket-grid" ref={pocketGridRef}>
+            {activePockets.map((pocket) => {
               const balance = balances[pocket.id] ?? 0;
               const share =
                 totalBalance > 0
                   ? Math.round((Math.max(balance, 0) / totalBalance) * 100)
                   : null;
               return (
-                <article key={pocket.id} className={`pocket-card tone-${pocket.tone}`}>
-                  <div className="pocket-top">
+                <button
+                  key={pocket.id}
+                  type="button"
+                  className={`pocket-card tone-${pocket.tone}`}
+                  onClick={() => setPocketSheet({ kind: 'edit', pocketId: pocket.id })}
+                  aria-label={`Изменить карман «${pocket.name}», баланс ${formatRub(balance)}`}
+                >
+                  <span className="pocket-top">
                     <span className="pocket-dot" aria-hidden="true" />
-                    <span className="pocket-share">
-                      {share === null ? '—' : `${Math.min(share, 100)}%`}
+                    <span className="pocket-card-side">
+                      <span className="pocket-share">
+                        {share === null ? '—' : `${Math.min(share, 100)}%`}
+                      </span>
+                      <span className="pocket-edit-mark" aria-hidden="true">
+                        <Icon name="edit" size={13} strokeWidth={2} />
+                      </span>
                     </span>
-                  </div>
-                  <h3 className="pocket-name">{pocket.name}</h3>
-                  <p className={`pocket-balance ${balance < 0 ? 'is-negative' : ''}`}>
+                  </span>
+                  <span className="pocket-name">{pocket.name}</span>
+                  <span className={`pocket-balance ${balance < 0 ? 'is-negative' : ''}`}>
                     {formatRub(balance)}
-                  </p>
-                </article>
+                  </span>
+                </button>
               );
             })}
+            <button
+              type="button"
+              className="pocket-card pocket-add-card"
+              onClick={() => setPocketSheet({ kind: 'new' })}
+              aria-label="Добавить карман"
+            >
+              <span className="pocket-add-icon" aria-hidden="true">
+                <Icon name="plus" size={20} strokeWidth={2.2} />
+              </span>
+              <span className="pocket-add-text">Добавить карман</span>
+            </button>
           </div>
         </section>
 
@@ -537,7 +659,7 @@ export default function App() {
                     }
                   >
                     <option value="all">Все карманы</option>
-                    {ledger.pockets.map((pocket) => (
+                    {activePockets.map((pocket) => (
                       <option key={pocket.id} value={pocket.id}>
                         {pocket.name}
                       </option>
@@ -593,8 +715,8 @@ export default function App() {
               </div>
               <h3>Пока нет операций</h3>
               <p>
-                Нажмите «Доход» или «Расход» внизу, чтобы добавить первую запись. Стартовые
-                62 500 ₽ уже лежат на кармане «Принтер и старт».
+                Нажмите «Доход» или «Расход» внизу, чтобы добавить первую запись. Деньги между
+                карманами можно переводить кнопкой «Перевод».
               </p>
             </div>
           ) : filteredOperations.length === 0 ? (
@@ -622,6 +744,7 @@ export default function App() {
                       <OperationRow
                         key={operation.id}
                         operation={operation}
+                        pockets={ledger.pockets}
                         onClick={() => setOperationSheet({ kind: 'edit', operation })}
                       />
                     ))}
@@ -674,10 +797,22 @@ export default function App() {
       {operationSheet && (
         <OperationSheet
           state={operationSheet}
-          pockets={ledger.pockets}
+          pockets={activePockets}
           onClose={() => setOperationSheet(null)}
           onSave={handleSaveOperation}
           onDelete={handleDeleteOperation}
+        />
+      )}
+
+      {pocketSheet && (pocketSheet.kind === 'new' || editedPocket) && (
+        <PocketSheet
+          state={pocketSheet}
+          pockets={activePockets}
+          pocket={editedPocket ?? undefined}
+          usage={editedPocketUsage ?? undefined}
+          onClose={() => setPocketSheet(null)}
+          onSave={handleSavePocket}
+          onDelete={handleDeletePocket}
         />
       )}
 

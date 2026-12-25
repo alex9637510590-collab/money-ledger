@@ -1,8 +1,13 @@
-export const POCKET_IDS = ['printer', 'reserve', 'dad'] as const;
+export const POCKET_TONES = ['lime', 'violet', 'sky', 'amber', 'rose', 'teal'] as const;
 
-export type PocketId = (typeof POCKET_IDS)[number];
-export type PocketTone = 'lime' | 'violet' | 'sky';
+export type PocketTone = (typeof POCKET_TONES)[number];
 export type OperationType = 'income' | 'expense' | 'transfer';
+
+/**
+ * Идентификатор кармана. Стандартные: printer, reserve, dad;
+ * новые карманы получают id вида pocket-<uuid>.
+ */
+export type PocketId = string;
 
 export interface Pocket {
   id: PocketId;
@@ -10,6 +15,14 @@ export interface Pocket {
   tone: PocketTone;
   /** Начальный остаток кармана в копейках. */
   initialBalance: number;
+  /** Метка создания (мс): задаёт порядок карманов, у стандартных — 0. */
+  createdAt: number;
+  /** Время последнего изменения (мс) — для слияния с облаком. */
+  updatedAt: number;
+  /** Мягкое удаление: карман остаётся в данных, чтобы не «воскресать» при синхронизации. */
+  deletedAt?: number;
+  /** Для удалённого кармана: куда перенесены его операции и остаток. */
+  mergedInto?: PocketId;
 }
 
 export interface Operation {
@@ -55,6 +68,11 @@ export interface OperationInput {
   note: string;
 }
 
+export interface PocketInput {
+  name: string;
+  tone: PocketTone;
+}
+
 export type PeriodFilter = 'all' | 'month' | '30d';
 export type TypeFilter = 'all' | OperationType;
 
@@ -62,6 +80,7 @@ export interface Filters {
   query: string;
   type: TypeFilter;
   period: PeriodFilter;
-  pocketId: 'all' | PocketId;
+  /** 'all' или id кармана. */
+  pocketId: string;
   category: 'all' | string;
 }

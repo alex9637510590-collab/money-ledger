@@ -380,6 +380,62 @@ select:focus-visible {
   --tone-border: rgba(134, 215, 255, 0.35);
 }
 
+.tone-amber {
+  --tone: #ffbf69;
+  --tone-soft: rgba(255, 191, 105, 0.15);
+  --tone-border: rgba(255, 191, 105, 0.35);
+}
+
+.tone-rose {
+  --tone: #ff9fba;
+  --tone-soft: rgba(255, 159, 186, 0.15);
+  --tone-border: rgba(255, 159, 186, 0.35);
+}
+
+.tone-teal {
+  --tone: #62e0c2;
+  --tone-soft: rgba(98, 224, 194, 0.14);
+  --tone-border: rgba(98, 224, 194, 0.35);
+}
+
+.pockets-section .section-head {
+  align-items: center;
+}
+
+.pockets-head-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.pocket-add-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 32px;
+  padding: 0 11px 0 8px;
+  border-radius: 999px;
+  border: 1px solid rgba(201, 244, 91, 0.28);
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-size: 12.5px;
+  font-weight: 640;
+  white-space: nowrap;
+  transition:
+    background 0.18s ease,
+    border-color 0.18s ease,
+    transform 0.15s ease;
+}
+
+.pocket-add-button:hover {
+  background: rgba(201, 244, 91, 0.17);
+  border-color: rgba(201, 244, 91, 0.42);
+}
+
+.pocket-add-button:active {
+  transform: scale(0.96);
+}
+
 .pocket-grid {
   display: grid;
   grid-auto-flow: column;
@@ -399,6 +455,7 @@ select:focus-visible {
 
 .pocket-card {
   position: relative;
+  width: 100%;
   min-height: 134px;
   display: flex;
   flex-direction: column;
@@ -414,6 +471,73 @@ select:focus-visible {
   );
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05);
   scroll-snap-align: start;
+  color: inherit;
+  text-align: left;
+  transition:
+    border-color 0.18s ease,
+    transform 0.15s ease;
+}
+
+.pocket-card:active {
+  transform: scale(0.985);
+}
+
+@media (hover: hover) {
+  .pocket-card:hover {
+    border-color: var(--border-strong);
+  }
+}
+
+.pocket-card-side {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.pocket-edit-mark {
+  width: 22px;
+  height: 22px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: rgba(0, 0, 0, 0.24);
+  color: var(--muted);
+}
+
+.pocket-add-card {
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  border-style: dashed;
+  border-color: var(--border-strong);
+  background: rgba(255, 255, 255, 0.02);
+  box-shadow: none;
+  color: var(--muted);
+}
+
+.pocket-add-card::before,
+.pocket-add-card::after {
+  display: none;
+}
+
+.pocket-add-card:hover {
+  border-color: rgba(201, 244, 91, 0.4);
+  color: var(--text-soft);
+}
+
+.pocket-add-icon {
+  width: 38px;
+  height: 38px;
+  display: grid;
+  place-items: center;
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.05);
+  color: var(--accent);
+}
+
+.pocket-add-text {
+  font-size: 13px;
+  font-weight: 600;
 }
 
 .pocket-card::before {
@@ -469,6 +593,7 @@ select:focus-visible {
 
 .pocket-name {
   position: relative;
+  display: block;
   margin-top: 12px;
   min-height: 37px;
   font-size: 14.5px;
@@ -480,6 +605,7 @@ select:focus-visible {
 
 .pocket-balance {
   position: relative;
+  display: block;
   margin-top: 7px;
   font-size: 20px;
   font-weight: 700;
@@ -1186,6 +1312,122 @@ select:focus-visible {
 .form-message.is-info {
   background: var(--transfer-soft);
   color: #c4d9ff;
+}
+
+.form-hint {
+  padding: 0 2px;
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: var(--dim);
+}
+
+.input.has-error {
+  border-color: rgba(255, 123, 112, 0.65);
+}
+
+/* ───────────────────────────── Форма кармана ───────────────────────────── */
+
+.pocket-summary {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 13px 14px;
+  border-radius: 17px;
+  border: 1px solid var(--tone-border);
+  background: var(--tone-soft);
+}
+
+.pocket-summary-dot {
+  flex-shrink: 0;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--tone);
+  box-shadow: 0 0 12px var(--tone-soft);
+}
+
+.pocket-summary-text {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.pocket-summary-label {
+  font-size: 11.5px;
+  font-weight: 600;
+  letter-spacing: 0.015em;
+  color: var(--muted);
+}
+
+.pocket-summary-balance {
+  font-size: 21px;
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  line-height: 1.2;
+  font-variant-numeric: tabular-nums;
+}
+
+.pocket-summary-balance.is-negative {
+  color: var(--expense);
+}
+
+.tone-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 1px 2px 0;
+}
+
+.tone-swatch {
+  width: 44px;
+  height: 44px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border-radius: 50%;
+  border: 2px solid transparent;
+  background: transparent;
+  transition:
+    border-color 0.18s ease,
+    box-shadow 0.18s ease,
+    transform 0.15s ease;
+}
+
+.tone-swatch-dot {
+  width: 30px;
+  height: 30px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--tone);
+  color: rgba(10, 12, 15, 0.82);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.14);
+}
+
+.tone-swatch:hover {
+  transform: scale(1.06);
+}
+
+.tone-swatch.is-selected {
+  border-color: var(--tone);
+  box-shadow: 0 0 0 3px var(--tone-soft);
+}
+
+.pocket-form .delete-link {
+  margin-top: 0;
+}
+
+.select-wrap-lg select {
+  height: 50px;
+  padding: 0 38px 0 14px;
+  border-radius: 15px;
+  font-size: 15px;
+  font-weight: 560;
+}
+
+.select-wrap-lg svg {
+  right: 13px;
 }
 
 /* ───────────────────────────── Шторки и диалоги ───────────────────────────── */

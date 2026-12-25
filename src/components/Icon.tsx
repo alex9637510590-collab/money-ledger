@@ -20,7 +20,8 @@ export type IconName =
   | 'alert'
   | 'calendar'
   | 'info'
-  | 'wallet';
+  | 'wallet'
+  | 'edit';
 
 const ICONS: Record<IconName, ReactNode> = {
   settings: (
@@ -135,6 +136,12 @@ const ICONS: Record<IconName, ReactNode> = {
       <path d="M4 7a2 2 0 0 1 2-2h11v4" />
       <rect x="4" y="7" width="17" height="13" rx="3" />
       <path d="M16 13.5h2" />
+    </>
+  ),
+  edit: (
+    <>
+      <path d="M4 20h4l10.5-10.5a2.12 2.12 0 0 0-3-3L5 17v3Z" />
+      <path d="m13.5 7 3 3" />
     </>
   ),
 };

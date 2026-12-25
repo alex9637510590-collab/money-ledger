@@ -44,7 +44,10 @@ export function OperationSheet({
   const initialType: OperationType = state.kind === 'edit' ? state.operation.type : state.type;
   const initialPocket: PocketId = editing?.pocketId ?? pockets[0]?.id ?? 'printer';
   const initialTarget: PocketId =
-    editing?.toPocketId ?? pockets.find((pocket) => pocket.id !== initialPocket)?.id ?? 'reserve';
+    editing?.toPocketId ??
+    pockets.find((pocket) => pocket.id !== initialPocket)?.id ??
+    initialPocket;
+  const canTransfer = pockets.length >= 2;
 
   const formId = useId();
   const amountInputRef = useRef<HTMLInputElement>(null);
@@ -85,6 +88,7 @@ export function OperationSheet({
 
   function handleTypeChange(next: OperationType) {
     if (next === type) return;
+    if (next === 'transfer' && !canTransfer) return;
     setType(next);
     setErrors({});
     if (next === 'transfer' && toPocketId === pocketId) {
@@ -178,7 +182,12 @@ export function OperationSheet({
       </button>
     </div>
   ) : (
-    <button type="submit" form={formId} className="button button-primary button-save">
+    <button
+      type="submit"
+      form={formId}
+      className="button button-primary button-save"
+      disabled={!editing && type === 'transfer' && !canTransfer}
+    >
       {editing
         ? 'Сохранить изменения'
         : type === 'income'
@@ -213,12 +222,19 @@ export function OperationSheet({
                 className={`type-toggle-btn ${type === option.value ? 'is-active' : ''}`}
                 data-type={option.value}
                 aria-pressed={type === option.value}
+                disabled={option.value === 'transfer' && !canTransfer}
                 onClick={() => handleTypeChange(option.value)}
               >
                 {option.label}
               </button>
             ))}
           </div>
+
+          {!canTransfer && (
+            <p className="form-hint">
+              Для перевода нужно минимум два кармана. Добавьте ещё один карман на главном экране.
+            </p>
+          )}
 
           <div className="field">
             <label className="field-label" htmlFor={`${formId}-amount`}>
@@ -272,40 +288,42 @@ export function OperationSheet({
           </div>
 
           {type === 'transfer' ? (
-            <>
-              <div className="field">
-                <span className="field-label">Откуда</span>
-                <div className="choice-row">
-                  {pockets.map((pocket) => (
-                    <button
-                      key={pocket.id}
-                      type="button"
-                      className={`choice-chip tone-${pocket.tone} ${pocketId === pocket.id ? 'is-selected' : ''}`}
-                      aria-pressed={pocketId === pocket.id}
-                      onClick={() => chooseSource(pocket.id)}
-                    >
-                      {pocket.name}
-                    </button>
-                  ))}
+            canTransfer && (
+              <>
+                <div className="field">
+                  <span className="field-label">Откуда</span>
+                  <div className="choice-row">
+                    {pockets.map((pocket) => (
+                      <button
+                        key={pocket.id}
+                        type="button"
+                        className={`choice-chip tone-${pocket.tone} ${pocketId === pocket.id ? 'is-selected' : ''}`}
+                        aria-pressed={pocketId === pocket.id}
+                        onClick={() => chooseSource(pocket.id)}
+                      >
+                        {pocket.name}
+                      </button>
+                    ))}
+                  </div>
                 </div>
-              </div>
-              <div className="field">
-                <span className="field-label">Куда</span>
-                <div className="choice-row">
-                  {pockets.map((pocket) => (
-                    <button
-                      key={pocket.id}
-                      type="button"
-                      className={`choice-chip tone-${pocket.tone} ${toPocketId === pocket.id ? 'is-selected' : ''}`}
-                      aria-pressed={toPocketId === pocket.id}
-                      onClick={() => chooseTarget(pocket.id)}
-                    >
-                      {pocket.name}
-                    </button>
-                  ))}
+                <div className="field">
+                  <span className="field-label">Куда</span>
+                  <div className="choice-row">
+                    {pockets.map((pocket) => (
+                      <button
+                        key={pocket.id}
+                        type="button"
+                        className={`choice-chip tone-${pocket.tone} ${toPocketId === pocket.id ? 'is-selected' : ''}`}
+                        aria-pressed={toPocketId === pocket.id}
+                        onClick={() => chooseTarget(pocket.id)}
+                      >
+                        {pocket.name}
+                      </button>
+                    ))}
+                  </div>
                 </div>
-              </div>
-            </>
+              </>
+            )
           ) : (
             <div className="field">
               <span className="field-label">Карман</span>
